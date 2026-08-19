@@ -1,0 +1,233 @@
+k% --- Materials --- %
+% Coolant
+mat coolant -0.71488 moder lwtr 1001 rgb 100 149 237
+1001.06c 200
+8016.06c 100
+
+therm lwtr lwj3.11t
+
+% Zircalloy4
+mat zircalloy4 -6.55 rgb 192 192 192
+ 40090.06c 0.5145
+ 40091.06c 0.1122
+ 40092.06c 0.1715
+ 40094.06c 0.1738
+ 40096.06c 0.0280
+ 50120.06c 0.014   % Sn
+ 26056.06c 0.002   % Fe
+ 24052.06c 0.001   % Cr
+
+ % Beryllium reflector
+mat beryllium -1.85 rgb 225 165 0
+ 4009.06c 1.0
+
+% Burnable poison material (Gd2O3)
+mat gdpoison -7.3 burn 1 
+ 64152.06c 0.0020
+ 64154.06c 0.0218
+ 64155.06c 0.1480
+ 64156.06c 0.2050
+ 64157.06c 0.1570
+ 64158.06c 0.2480
+ 64160.06c 0.229
+ 8016.06c  1.5
+
+% fuelmeat
+mat fuelmeat -7.90 burn 1 rgb 0 200 0 
+ 92235.06c 8.06E-3    % U-235
+ 92238.06c 2.24E-4    % U-238
+ 8016.06c  1.6576E-2  % O-16  
+ 40090.06c 1.436E-2   % Zr-90
+ 40091.06c 3.12E-3    % Zr-91
+ 40092.06c 4.77E-3    % Zr-92
+ 40094.06c 4.85E-3    % Zr-94
+ 40096.06c 7.81E-4    % Zr-96
+
+
+% --- Monte Carlo settings --- % 
+set pop 20000 200 20
+set bc 2 2 1
+
+
+% --- Optimisation --- % 
+set gcu -1
+set cmm 0
+set opti 2 % 4 Might explode memory later. If so, set to opti 1 or 2 (lower is slower, but les memory)
+set fsp  1 10 % use distribution for previous burnup step as source for new one
+
+
+% --- Burnup --- % 
+dep butot 15 35 55 65 75 105 155 205 255 270 285 300 320 360 400 
+set inventory
+ 922350
+ 922380
+ 942390
+ 641550
+ 641570
+set pcc le 20 % burnup algo. set to 20 20 if need accuracy
+set xenon 1 % numerical stability
+
+
+% --- Normalisation --- %
+set power 20E6
+
+
+% --- Geometry and mesh plots --- %  
+%plot 3 5000 5000 
+%plot 1 5000 5000
+%plot 2 5000 5000
+%mesh 3 5000 5000
+%mesh 2 5000 5000 
+%mesh 1 5000 5000 
+
+
+% --- Cross section library file path --- %
+set acelib "/usr/software/SERPENT/aceData/XSdata_endfb7/sss_endfb7u.xsdata"
+set declib "/usr/software/SERPENT/aceData/XSdata_endfb7/sss_endfb7.dec"
+set nfylib "/usr/software/SERPENT/aceData/XSdata_endfb7/sss_endfb7.nfy"
+
+
+% --- Define geometry --- %
+% define surfaces 
+surf s_spacing	  cuboid -4.943 4.943 -0.15946 0.15946 -45 45
+surf s_side_plate cuboid -4.850 4.850 -0.15946 0.15946 -45 45
+surf s_coolant 	  cuboid -4.500 4.500 -0.15946 0.15946 -45 45
+surf s_clad 	    cuboid -4.500 4.500 -0.06350 0.06350 -45 45
+surf s_fuel 	    cuboid -4.500 4.500 -0.02500 0.02500 -45 45
+surf s_poison     cuboid -4.500 4.500 -0.01925 0.01925 -45 45
+
+surf s_ref_rect   cuboid -0.500 0.500 -0.50000 0.50000 -45 45
+
+surf s_ref_inner    cuboid -0.50 0.50 -0.50 0.50 -1.50 1.50
+surf s_ref_outer    cuboid -0.50 0.50 -0.50 0.50 -3 3
+surf s_ref_water    cuboid -0.50 0.50 -0.50 0.50 -0.50 0.50
+
+% Poison plate
+cell p_poison 	  2 gdpoison  	-s_poison 	
+cell p_clad 	    2 zircalloy4 	-s_clad 	      s_poison
+cell p_coolant 	  2 coolant 	  -s_coolant 	    s_clad
+cell p_side_plate 2 zircalloy4 	-s_side_plate 	s_coolant
+cell p_spacing 	  2 coolant 	  -s_spacing 	    s_side_plate
+
+% mid reflectors
+cell ref_Zr	    5 zircalloy4	-s_ref_rect
+cell ref_Be	    6 beryllium	-s_ref_rect
+cell ref_Water	7 coolant	  -s_ref_rect
+
+% Fuel plate 0 
+cell f0_fuel 	      f0 fuelmeat 	  -s_fuel
+cell f0_clad 	      f0 zircalloy4 	-s_clad 	      s_fuel
+cell f0_coolant 	  f0 coolant 	    -s_coolant 	    s_clad
+cell f0_side_plate  f0 zircalloy4 	-s_side_plate   s_coolant
+cell f0_spacing 	  f0 coolant 	    -s_spacing 	    s_side_plate
+
+% Assembly
+surf s_assembly cuboid -4.943 4.943 -4.943 4.943 -45 45 
+cell assembly1 A1 fill a1 -s_assembly
+cell assembly2 A2 fill a2 -s_assembly
+cell assembly3 A3 fill a3 -s_assembly
+
+% Reflector Lattice 1
+lat r1 11 0.0 0.0 0.0 10 10 1 1.0 1.0 90.0
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+5 5 5 6 6 6 6 6 6 7
+
+% Reflector Lattice 2
+lat r2 11 0.0 0.0 0.0 10 10 1 1.0 1.0 90.0
+5 5 5 6 6 6 6 6 6 7 
+5 5 5 6 6 6 6 6 6 7 
+5 5 5 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+6 6 6 6 6 6 6 6 6 7 
+7 7 7 7 7 7 7 7 7 7 
+
+% Reflector corner
+lat r3 11 0.0 0.0 0.0 10 10 1 1.0 1.0 90.0
+5 5 5 5 5 5 5 5 5 5
+5 5 5 5 5 5 5 5 5 5
+5 5 5 5 5 5 5 5 5 5
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 6
+5 5 5 6 6 6 6 6 6 7
+
+% Reflector corner
+lat r4 11 0.0 0.0 0.0 10 10 1 1.0 1.0 90.0
+5 5 5 5 5 5 5 5 5 5
+5 5 5 5 5 5 5 5 5 5
+5 5 5 5 5 5 5 5 5 5
+6 6 6 6 6 6 6 6 6 6
+6 6 6 6 6 6 6 6 6 6
+6 6 6 6 6 6 6 6 6 6
+6 6 6 6 6 6 6 6 6 6
+6 6 6 6 6 6 6 6 6 6
+6 6 6 6 6 6 6 6 6 6
+7 7 7 7 7 7 7 7 7 7
+
+cell ref1        R1 fill r1 -s_assembly
+cell ref2        R2 fill r2 -s_assembly
+cell ref3        R3 fill r3 -s_assembly 
+cell ref4        R4 fill r4 -s_assembly 
+
+% Empty water universe (fills unused lattice positions)
+cell water_pos 10 coolant
+
+% Core lattice (3x3, pitch = 9.886 cm)
+lat 20 1 0.0 0.0 3 3 9.886 
+A1 A2 R1
+A3 R3 R2
+R4 R2 10
+
+% Core boundaries
+surf s_assemblies cuboid -14.829 14.829 -14.829 14.829 -45 45
+
+surf s_Zr_top	      cuboid -14.829 7.943  -14.829  7.943 45.0 48.0	
+surf s_Be_top       cuboid -14.829 14.829 -14.829 13.829 45.0 54.0 
+surf s_water_top    cuboid -14.829 14.829 -14.829 14.829 45.0 54.0
+surf s_Zr_bottom    cuboid -14.829 7.943  -14.829  7.943 -48.0 -45.0	
+surf s_Be_bottom    cuboid -14.829 14.829 -14.829 13.829 -54.0 -45.0
+surf s_water_bottom cuboid -14.829 14.829 -14.829 14.829 -54.0 -45.0
+
+
+% Fill core lattice
+cell core 	    0 fill 20   -s_assemblies
+
+cell Zr_top 	  0 zircalloy4 	s_assemblies	-s_Zr_top
+cell Be_top     0 beryllium s_assemblies  s_Zr_top      -s_Be_top
+cell Zr_bottom 	0 zircalloy4  s_assemblies  -s_Zr_bottom
+cell Be_bottom  0 beryllium s_assemblies  s_Zr_bottom    -s_Be_bottom
+cell Water_top  0 coolant     s_assemblies  s_Be_top    -s_water_top
+cell Water_bottom 0 coolant   s_assemblies  s_Be_bottom -s_water_bottom
+
+cell outside	0	outside 	s_assemblies  s_water_top  s_water_bottom 
+
+
+% --- Sub divisions --- % 
+div gdpoison sep 1 subx 4 -4.500 4.500 suby 4 -0.01925 0.01925 subz 4 -45 45 
+div fuelmeat sep 1 subx 3 -4.500 4.500 subz 3 -45 45
+
+% --- Detectors --- %
+%set his 1
+%set entr 10 10 10 0.0 48.829 0.0 14.829 -70 70
+
+% --- files --- % 
+include "Materials.txt"
+include "Geometry.txt"
+include "Mvol.txt"
+include "Detectors.txt"
+
